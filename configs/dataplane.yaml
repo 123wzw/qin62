@@ -1,0 +1,192 @@
+# 数据平面代理配置示例
+# 该配置文件定义了服务网格数据平面（Sidecar代理）的参数
+
+# 代理标识配置
+proxy:
+  # 服务名称
+  service_name: "unknown"
+  # 服务版本
+  service_version: "v1"
+  # 实例ID
+  instance_id: ""
+  # 节点名称
+  node_name: ""
+  # 命名空间
+  namespace: "default"
+  # 集群名称
+  cluster_name: "default"
+
+# 控制平面连接配置
+controlplane:
+  # xDS服务地址
+  xds_address: "mesh-controlplane.mesh-system.svc:15010"
+  # 连接超时时间
+  connect_timeout: 10s
+  # 重连间隔
+  reconnect_interval: 5s
+  # 最大重连次数（0表示无限重试）
+  max_reconnect_attempts: 0
+  # 心跳间隔
+  heartbeat_interval: 30s
+  # 是否启用TLS
+  tls_enabled: false
+  # TLS证书路径
+  tls_cert_path: ""
+  tls_key_path: ""
+  tls_ca_path: ""
+
+# 代理监听配置
+listeners:
+  # 入站流量监听
+  inbound:
+    # 监听地址
+    address: "0.0.0.0"
+    # 监听端口（所有入站流量会被iptables重定向到此端口）
+    port: 15006
+    # 最大连接数
+    max_connections: 10000
+    # 连接超时时间
+    connection_timeout: 5s
+    # 是否启用TLS（mTLS）
+    tls_enabled: true
+
+  # 出站流量监听
+  outbound:
+    # 监听地址
+    address: "127.0.0.1"
+    # 监听端口（所有出站流量会被iptables重定向到此端口）
+    port: 15001
+    # 最大连接数
+    max_connections: 10000
+    # 连接超时时间
+    connection_timeout: 5s
+
+  # 管理端口监听
+  admin:
+    # 监听地址
+    address: "127.0.0.1"
+    # 管理端口
+    port: 15000
+    # 健康检查端口
+    health_port: 15020
+
+# 流量管理配置
+traffic:
+  # 负载均衡配置
+  load_balancer:
+    # 默认算法
+    default_algorithm: round_robin
+    # 服务级别算法覆盖
+    service_overrides: {}
+
+  # 重试配置
+  retry:
+    # 是否启用重试
+    enabled: true
+    # 最大重试次数
+    max_attempts: 3
+    # 重试超时时间
+    per_try_timeout: 5s
+    # 可重试的HTTP状态码
+    retry_on:
+      - "5xx"
+      - "connect-failure"
+      - "refused-stream"
+
+  # 超时配置
+  timeout:
+    # 全局请求超时
+    global_request_timeout: 30s
+    # 连接超时
+    connect_timeout: 5s
+    # 空闲连接超时
+    idle_timeout: 1h
+
+# 遥测配置
+telemetry:
+  # 指标配置
+  metrics:
+    enabled: true
+    port: 15020
+    path: "/metrics"
+    # 指标统计维度
+    dimensions:
+      - "source_service"
+      - "destination_service"
+      - "destination_version"
+      - "response_code"
+
+  # 链路追踪配置
+  tracing:
+    enabled: true
+    exporter: jaeger
+    endpoint: "http://jaeger-collector.mesh-system.svc:14268/api/traces"
+    sampling_rate: 1.0
+    # 传播格式: w3c, b3, jaeger
+    propagation_format: w3c
+
+  # 访问日志配置
+  access_log:
+    enabled: true
+    format: json
+    output: stdout
+    # 日志字段
+    fields:
+      - "start_time"
+      - "method"
+      - "path"
+      - "protocol"
+      - "response_code"
+      - "response_flags"
+      - "bytes_received"
+      - "bytes_sent"
+      - "duration"
+      - "upstream_host"
+      - "upstream_cluster"
+      - "x_forwarded_for"
+      - "user_agent"
+      - "request_id"
+
+# 安全配置
+security:
+  # mTLS配置
+  mtls:
+    enabled: true
+    # 证书路径
+    cert_path: "/etc/mesh/certs/tls.crt"
+    key_path: "/etc/mesh/certs/tls.key"
+    ca_cert_path: "/etc/mesh/certs/ca.crt"
+    # 证书轮换配置
+    auto_renew: true
+    renew_before: 1h
+    # SPIFFE配置
+    spiffe:
+      trust_domain: "mesh.io"
+
+  # 访问控制配置
+  access_control:
+    # 是否启用访问控制
+    enabled: false
+    # 默认策略: allow, deny
+    default_policy: allow
+    # 规则列表
+    rules: []
+
+# 资源限制配置
+resources:
+  # 最大内存使用（字节），0表示不限制
+  max_memory: 0
+  # 最大CPU使用率（百分比），0表示不限制
+  max_cpu_percent: 0
+  # 最大文件描述符数
+  max_fds: 65536
+
+# 日志配置
+logging:
+  level: info
+  format: json
+  output: stdout
+  # 是否启用访问日志
+  enable_access_log: true
+  # 是否启用调试日志
+  enable_debug_log: false

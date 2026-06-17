@@ -1,0 +1,78 @@
+# 故障注入示例
+# 该策略用于测试服务的弹性，通过注入延迟或错误来模拟故障场景
+
+apiVersion: mesh.io/v1
+kind: TrafficPolicy
+metadata:
+  name: helloworld-fault-injection
+  namespace: default
+  labels:
+    app: helloworld
+spec:
+  # 目标服务
+  target:
+    service: helloworld
+    namespace: default
+
+  # 故障注入配置
+  fault_injection:
+    # 延迟注入
+    delay:
+      enabled: true
+      # 延迟百分比（0-100）
+      percentage: 10
+      # 固定延迟时间
+      fixed_delay: 2s
+      # 或者使用指数分布延迟（更真实）
+      # exponential_delay:
+      #   mean: 2s
+      #   variance: 0.5s
+
+      # 可选: 仅对特定请求注入延迟
+      match:
+        # 仅对包含特定Header的请求注入
+        headers:
+          x-fault-test:
+            exact: "true"
+        # 仅对特定路径注入
+        path:
+          prefix: "/api"
+        # 仅对特定方法注入
+        method: "GET"
+
+    # 错误注入
+    abort:
+      enabled: true
+      # 错误百分比（0-100）
+      percentage: 5
+      # HTTP错误状态码
+      http_status: 503
+      # 错误消息
+      message: "Service Unavailable - Fault Injection Test"
+
+      # 可选: 仅对特定请求注入错误
+      match:
+        # 仅对POST请求注入错误
+        method: "POST"
+        # 仅对特定路径注入
+        path:
+          exact: "/api/orders"
+
+    # 限流注入（模拟服务过载）
+    rate_limit_fault:
+      enabled: false
+      # 限流百分比
+      percentage: 20
+      # 限流后的响应码
+      http_status: 429
+      message: "Too Many Requests - Fault Injection Test"
+
+  # 故障恢复配置
+  recovery:
+    # 故障持续时间（可选，到期自动恢复）
+    duration: 1h
+    # 最大故障持续时间（防止忘记关闭）
+    max_duration: 24h
+
+  # 注意: 故障注入优先级高于正常路由
+  # 建议仅在测试环境使用，生产环境谨慎操作

@@ -1,0 +1,57 @@
+# 灰度发布流量策略示例
+# 该策略实现了基于权重的灰度发布，将10%的流量引导到v2版本
+
+apiVersion: mesh.io/v1
+kind: TrafficPolicy
+metadata:
+  name: helloworld-gray-release
+  namespace: default
+  labels:
+    app: helloworld
+spec:
+  # 目标服务
+  target:
+    service: helloworld
+    namespace: default
+
+  # 流量路由规则
+  traffic_routing:
+    # 基于权重的路由（灰度发布）
+    weighted_routes:
+      - version: v1
+        weight: 90  # 90%流量到v1（稳定版本）
+      - version: v2
+        weight: 10  # 10%流量到v2（灰度版本）
+
+  # 负载均衡配置
+  load_balancer:
+    algorithm: weighted_round_robin
+    session_affinity:
+      enabled: false
+      type: none
+
+  # 健康检查配置
+  health_check:
+    enabled: true
+    timeout: 5s
+    interval: 10s
+    unhealthy_threshold: 3
+    healthy_threshold: 2
+    http:
+      path: /health
+      expected_status: 200
+
+  # 重试配置
+  retry:
+    enabled: true
+    max_attempts: 3
+    per_try_timeout: 5s
+    retry_on:
+      - "5xx"
+      - "connect-failure"
+
+  # 流量镜像（可选，用于测试新版本）
+  traffic_mirror:
+    enabled: false
+    target_version: v2
+    percentage: 100  # 镜像100%的流量到v2，但不影响实际响应

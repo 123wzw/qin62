@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mesh-controlplane
+  namespace: mesh-system
+  labels:
+    app: mesh-controlplane
+spec:
+  type: ClusterIP
+  selector:
+    app: mesh-controlplane
+  ports:
+  - name: xds-grpc
+    port: 15010
+    targetPort: 15010
+    protocol: TCP
+  - name: http-api
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+  - name: grpc-api
+    port: 15011
+    targetPort: 15011
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+    protocol: TCP

@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mesh-injector
+  namespace: mesh-system
+  labels:
+    app: mesh-injector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mesh-injector
+  template:
+    metadata:
+      labels:
+        app: mesh-injector
+    spec:
+      serviceAccountName: mesh-controlplane
+      containers:
+      - name: injector
+        image: mesh/injector:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: webhook
+          containerPort: 8443
+          protocol: TCP
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        volumeMounts:
+        - name: webhook-certs
+          mountPath: /etc/mesh/webhook-certs
+          readOnly: true
+        - name: injector-config
+          mountPath: /etc/mesh/injector
+          readOnly: true
+        env:
+        - name: MESH_CONTROLPLANE_ADDR
+          value: "mesh-controlplane.mesh-system.svc:15010"
+        - name: MESH_DATAPLANE_IMAGE
+          value: "mesh/dataplane:latest"
+        - name: MESH_LOG_LEVEL
+          value: "info"
+      volumes:
+      - name: webhook-certs
+        secret:
+          secretName: mesh-injector-certs
+      - name: injector-config
+        configMap:
+          name: mesh-injector-config

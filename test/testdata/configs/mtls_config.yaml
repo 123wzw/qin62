@@ -1,0 +1,25 @@
+apiVersion: mesh.io/v1alpha1
+kind: MTLSConfig
+metadata:
+  name: test-mtls
+  namespace: default
+spec:
+  enabled: true
+  mode: STRICT
+  ca:
+    type: SPIFFE
+    trustDomain: example.com
+    caCertPath: /certs/ca.crt
+    caKeyPath: /certs/ca.key
+  certificates:
+    - serviceName: "*"
+      validity: 720h
+      keyAlgorithm: RSA
+      keySize: 2048
+  peers:
+    - trustDomain: "example.com"
+      identities:
+        - "spiffe://example.com/ns/default/sa/*"
+  validation:
+    verifyClientCertificate: true
+    verifyClientSpiffeID: true

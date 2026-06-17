@@ -1,0 +1,111 @@
+# Consul服务发现配置示例
+# 该配置定义了如何从Consul注册中心发现服务
+
+apiVersion: mesh.io/v1
+kind: DiscoveryConfig
+metadata:
+  name: consul-discovery
+  namespace: mesh-system
+  labels:
+    app: mesh
+spec:
+  # 服务发现类型
+  type: consul
+
+  # Consul配置
+  consul:
+    # Consul服务器地址
+    address: "consul-server:8500"
+
+    # Consul数据中心
+    datacenter: "dc1"
+
+    # 连接超时时间
+    connect_timeout: 10s
+
+    # 请求超时时间
+    request_timeout: 5s
+
+    # 认证配置（启用ACL时需要）
+    auth:
+      # ACL Token
+      token: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      # 或者使用Token文件
+      # token_file: "/etc/mesh/consul/token"
+
+    # TLS配置（启用HTTPS时需要）
+    tls:
+      enabled: false
+      # CA证书路径
+      ca_cert: "/etc/mesh/consul/ca.crt"
+      # 客户端证书路径
+      client_cert: "/etc/mesh/consul/client.crt"
+      # 客户端私钥路径
+      client_key: "/etc/mesh/consul/client.key"
+      # 是否验证服务器证书
+      verify_server_cert: true
+
+    # 服务发现配置
+    discovery:
+      # 服务标签过滤（只有包含这些标签的服务才会被发现）
+      service_tags:
+        - "mesh-enabled"
+
+      # 只发现健康检查通过的服务
+      only_passing: true
+
+      # 健康检查超时时间
+      health_check_timeout: 5s
+
+      # 服务列表刷新间隔
+      refresh_interval: 15s
+
+      # 监听的服务列表（空表示监听所有服务）
+      services: []
+
+      # 排除的服务列表
+      exclude_services:
+        - "consul"
+        - "mesh-controlplane"
+
+    # 服务注册配置（如果需要注册本服务到Consul）
+    registration:
+      enabled: false
+      # 服务名称
+      service_name: "mesh-controlplane"
+      # 服务ID（可选，默认为服务名+随机后缀）
+      service_id: ""
+      # 服务端口
+      service_port: 8080
+      # 服务标签
+      tags:
+        - "mesh"
+        - "controlplane"
+      # 服务元数据
+      meta:
+        version: "v1.0.0"
+        environment: "production"
+      # 健康检查配置
+      health_check:
+        type: "http"
+        http: "http://localhost:8080/healthz"
+        interval: "10s"
+        timeout: "5s"
+        deregister_after: "1m"
+
+  # 服务映射配置（可选，将Consul服务名映射为网格内的服务名）
+  service_mapping:
+    # Consul服务名: 网格服务名
+    "user-service": "user-service"
+    "order-service": "order-service"
+    "payment-service": "payment-svc"
+
+  # 多数据中心配置
+  multi_dc:
+    enabled: false
+    # 其他数据中心列表
+    datacenters:
+      - "dc2"
+      - "dc3"
+    # 是否跨数据中心发现服务
+    cross_dc_discovery: true

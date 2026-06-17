@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etcd
+  namespace: mesh-system
+  labels:
+    app: etcd
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: etcd
+  template:
+    metadata:
+      labels:
+        app: etcd
+    spec:
+      containers:
+      - name: etcd
+        image: bitnami/etcd:3.5.9
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: client
+          containerPort: 2379
+          protocol: TCP
+        - name: peer
+          containerPort: 2380
+          protocol: TCP
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          exec:
+            command:
+            - etcdctl
+            - endpoint
+            - health
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command:
+            - etcdctl
+            - endpoint
+            - health
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        env:
+        - name: ETCD_ROOT_PASSWORD
+          value: "mesh123"
+        - name: ETCD_NAME
+          value: "etcd-0"
+        - name: ETCD_LISTEN_CLIENT_URLS
+          value: "http://0.0.0.0:2379"
+        - name: ETCD_ADVERTISE_CLIENT_URLS
+          value: "http://etcd.mesh-system.svc:2379"
+        - name: ETCD_LISTEN_PEER_URLS
+          value: "http://0.0.0.0:2380"
+        - name: ETCD_INITIAL_ADVERTISE_PEER_URLS
+          value: "http://etcd.mesh-system.svc:2380"
+        - name: ETCD_INITIAL_CLUSTER
+          value: "etcd-0=http://etcd.mesh-system.svc:2380"
+        - name: ETCD_INITIAL_CLUSTER_TOKEN
+          value: "mesh-etcd-cluster"
+        - name: ETCD_INITIAL_CLUSTER_STATE
+          value: "new"
+        volumeMounts:
+        - name: etcd-data
+          mountPath: /bitnami/etcd
+      volumes:
+      - name: etcd-data
+        emptyDir: {}

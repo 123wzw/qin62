@@ -1,0 +1,31 @@
+apiVersion: mesh.io/v1alpha1
+kind: TrafficShift
+metadata:
+  name: gray-release
+  namespace: default
+spec:
+  service: user-service
+  hosts:
+    - "user-service.example.com"
+  http:
+    - route:
+        - destination:
+            host: user-service
+            subset: v1
+          weight: 90
+        - destination:
+            host: user-service
+            subset: v2
+          weight: 10
+      mirror:
+        host: user-service
+        subset: v2
+        percentage:
+          value: 10
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2

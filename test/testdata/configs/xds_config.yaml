@@ -1,0 +1,38 @@
+apiVersion: mesh.io/v1alpha1
+kind: XDSConfig
+metadata:
+  name: test-xds
+spec:
+  server:
+    address: 0.0.0.0
+    port: 15010
+    tls:
+      enabled: false
+  resources:
+    clusters:
+      - name: backend-cluster
+        connectTimeout: 5s
+        lbPolicy: ROUND_ROBIN
+        endpoints:
+          - address: 127.0.0.1
+            port: 9090
+            weight: 1
+    listeners:
+      - name: http-listener
+        address: 0.0.0.0
+        port: 8080
+        filterChains:
+          - filters:
+              - name: envoy.filters.network.http_connection_manager
+                config:
+                  routeConfigName: default-route
+    routes:
+      - name: default-route
+        virtualHosts:
+          - name: backend
+            domains: ["*"]
+            routes:
+              - match:
+                  prefix: /
+                route:
+                  clusterName: backend-cluster

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LightMesh Dashboard - 服务网格控制台</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                        <circle cx="16" cy="16" r="14" stroke="#00d4ff" stroke-width="2"/>
+                        <circle cx="16" cy="16" r="6" fill="#00d4ff"/>
+                        <line x1="16" y1="2" x2="16" y2="10" stroke="#00d4ff" stroke-width="2"/>
+                        <line x1="16" y1="22" x2="16" y2="30" stroke="#00d4ff" stroke-width="2"/>
+                        <line x1="2" y1="16" x2="10" y2="16" stroke="#00d4ff" stroke-width="2"/>
+                        <line x1="22" y1="16" x2="30" y2="16" stroke="#00d4ff" stroke-width="2"/>
+                    </svg>
+                    <span class="logo-text">LightMesh</span>
+                </div>
+            </div>
+            <nav class="sidebar-nav">
+                <div class="nav-item active" data-page="topology">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="5" r="3"/>
+                        <circle cx="5" cy="19" r="3"/>
+                        <circle cx="19" cy="19" r="3"/>
+                        <line x1="12" y1="8" x2="12" y2="16"/>
+                        <line x1="9.5" y1="16.5" x2="7" y2="18"/>
+                        <line x1="14.5" y1="16.5" x2="17" y2="18"/>
+                    </svg>
+                    <span>拓扑图</span>
+                </div>
+                <div class="nav-item" data-page="services">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7"/>
+                        <rect x="14" y="3" width="7" height="7"/>
+                        <rect x="3" y="14" width="7" height="7"/>
+                        <rect x="14" y="14" width="7" height="7"/>
+                    </svg>
+                    <span>服务列表</span>
+                </div>
+                <div class="nav-item" data-page="logs">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                    <span>日志</span>
+                </div>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="status-dot healthy"></span>
+                    <span>控制平面正常</span>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <h1 class="page-title">服务拓扑</h1>
+                    <span class="page-subtitle">实时服务网格可视化</span>
+                </div>
+                <div class="topbar-right">
+                    <div class="layout-selector">
+                        <button class="layout-btn active" data-layout="cose">力导向</button>
+                        <button class="layout-btn" data-layout="dagre">层次</button>
+                        <button class="layout-btn" data-layout="circle">圆形</button>
+                        <button class="layout-btn" data-layout="grid">网格</button>
+                    </div>
+                    <div class="refresh-btn" id="refreshBtn" title="刷新">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="23 4 23 10 17 10"/>
+                            <polyline points="1 20 1 14 7 14"/>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                        </svg>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content-area">
+                <div class="page-topology page-content active" id="page-topology">
+                    <div class="topology-container">
+                        <div class="topology-toolbar">
+                            <div class="topology-stats">
+                                <div class="stat-item">
+                                    <span class="stat-label">服务数</span>
+                                    <span class="stat-value" id="serviceCount">0</span>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-label">连接数</span>
+                                    <span class="stat-value" id="edgeCount">0</span>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-label">总 QPS</span>
+                                    <span class="stat-value" id="totalQPS">0</span>
+                                </div>
+                            </div>
+                            <div class="topology-legend">
+                                <div class="legend-item">
+                                    <span class="legend-dot healthy"></span>
+                                    <span>正常</span>
+                                </div>
+                                <div class="legend-item">
+                                    <span class="legend-dot degraded"></span>
+                                    <span>降级</span>
+                                </div>
+                                <div class="legend-item">
+                                    <span class="legend-dot unhealthy"></span>
+                                    <span>故障</span>
+                                </div>
+                                <div class="legend-item">
+                                    <span class="legend-dot rootcause"></span>
+                                    <span>根因</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="cy" class="cytoscape-container"></div>
+                        <div class="topology-controls">
+                            <button class="ctrl-btn" id="zoomIn" title="放大">+</button>
+                            <button class="ctrl-btn" id="zoomOut" title="缩小">−</button>
+                            <button class="ctrl-btn" id="zoomFit" title="适应">⤢</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="page-services page-content" id="page-services">
+                    <div class="services-container">
+                        <div class="services-header">
+                            <h2>服务列表</h2>
+                            <div class="search-box">
+                                <input type="text" placeholder="搜索服务..." id="serviceSearch">
+                            </div>
+                        </div>
+                        <div class="services-list" id="servicesList">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="page-logs page-content" id="page-logs">
+                    <div class="logs-container">
+                        <div class="logs-header">
+                            <h2>实时日志</h2>
+                            <div class="logs-controls">
+                                <select id="logServiceSelect">
+                                    <option value="">选择服务</option>
+                                </select>
+                                <button class="btn-primary" id="loadLogsBtn">加载日志</button>
+                            </div>
+                        </div>
+                        <div class="logs-viewer" id="logsViewer">
+                        </div>
+                    </div>
+                </div>
+
+                <aside class="service-detail-panel" id="serviceDetailPanel">
+                    <div class="panel-header">
+                        <h3 id="detailServiceName">服务详情</h3>
+                        <button class="panel-close" id="closeDetail">&times;</button>
+                    </div>
+                    <div class="panel-content">
+                        <div class="detail-section">
+                            <h4>基本信息</h4>
+                            <div class="detail-grid">
+                                <div class="detail-item">
+                                    <span class="detail-label">命名空间</span>
+                                    <span class="detail-value" id="detailNamespace">-</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">实例数</span>
+                                    <span class="detail-value" id="detailInstances">-</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">健康状态</span>
+                                    <span class="detail-value" id="detailHealth">-</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">版本</span>
+                                    <span class="detail-value" id="detailVersion">-</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="detail-section">
+                            <h4>实时指标</h4>
+                            <div class="metrics-cards">
+                                <div class="metric-card">
+                                    <span class="metric-label">QPS</span>
+                                    <span class="metric-value" id="metricQPS">0</span>
+                                </div>
+                                <div class="metric-card">
+                                    <span class="metric-label">错误率</span>
+                                    <span class="metric-value" id="metricErrorRate">0%</span>
+                                </div>
+                                <div class="metric-card">
+                                    <span class="metric-label">P95 延迟</span>
+                                    <span class="metric-value" id="metricLatency">0ms</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="detail-section">
+                            <h4>指标趋势</h4>
+                            <div class="chart-container">
+                                <canvas id="metricsChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="detail-section">
+                            <h4>上游依赖</h4>
+                            <ul class="dependency-list" id="upstreamList">
+                                <li class="empty">暂无数据</li>
+                            </ul>
+                        </div>
+
+                        <div class="detail-section">
+                            <h4>下游依赖</h4>
+                            <ul class="dependency-list" id="downstreamList">
+                                <li class="empty">暂无数据</li>
+                            </ul>
+                        </div>
+
+                        <div class="detail-section">
+                            <div class="section-header">
+                                <h4>最近日志</h4>
+                                <a href="#" class="view-all" id="viewAllLogs">查看全部</a>
+                            </div>
+                            <div class="recent-logs" id="recentLogs">
+                                <div class="log-empty">暂无日志数据</div>
+                            </div>
+                        </div>
+
+                        <div class="detail-section">
+                            <h4>RCA 分析</h4>
+                            <button class="btn-primary" id="runRCABtn">运行根因分析</button>
+                            <div class="rca-result" id="rcaResult" style="display:none;">
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/topology.js"></script>
+    <script src="js/service-detail.js"></script>
+    <script>
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', function() {
+                const page = this.dataset.page;
+                
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                this.classList.add('active');
+                
+                document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
+                document.getElementById('page-' + page).classList.add('active');
+                
+                const titles = {
+                    topology: { title: '服务拓扑', subtitle: '实时服务网格可视化' },
+                    services: { title: '服务列表', subtitle: '所有已注册服务' },
+                    logs: { title: '实时日志', subtitle: '服务日志查看器' }
+                };
+                
+                if (titles[page]) {
+                    document.querySelector('.page-title').textContent = titles[page].title;
+                    document.querySelector('.page-subtitle').textContent = titles[page].subtitle;
+                }
+                
+                if (page === 'services') {
+                    loadServiceList();
+                }
+            });
+        });
+
+        document.getElementById('closeDetail').addEventListener('click', function() {
+            document.getElementById('serviceDetailPanel').classList.remove('open');
+        });
+
+        document.getElementById('refreshBtn').addEventListener('click', function() {
+            if (window.topology) {
+                window.topology.loadTopology();
+            }
+        });
+
+        document.getElementById('viewAllLogs').addEventListener('click', function(e) {
+            e.preventDefault();
+            document.querySelector('.nav-item[data-page="logs"]').click();
+        });
+
+        function loadServiceList() {
+            fetch('/api/services')
+                .then(r => r.json())
+                .then(data => {
+                    const list = document.getElementById('servicesList');
+                    const select = document.getElementById('logServiceSelect');
+                    
+                    list.innerHTML = '';
+                    select.innerHTML = '<option value="">选择服务</option>';
+                    
+                    data.services.forEach(svc => {
+                        const card = document.createElement('div');
+                        card.className = 'service-card';
+                        card.innerHTML = `
+                            <div class="service-card-header">
+                                <span class="service-name">${svc.name}</span>
+                                <span class="health-badge ${svc.health_status}">${svc.health_status}</span>
+                            </div>
+                            <div class="service-card-body">
+                                <div class="service-meta">
+                                    <span>实例: ${svc.healthy_count}/${svc.instance_count}</span>
+                                    <span>命名空间: ${svc.namespace}</span>
+                                </div>
+                            </div>
+                        `;
+                        card.addEventListener('click', () => showServiceDetail(svc.name));
+                        list.appendChild(card);
+                        
+                        const opt = document.createElement('option');
+                        opt.value = svc.name;
+                        opt.textContent = svc.name;
+                        select.appendChild(opt);
+                    });
+                })
+                .catch(err => console.error('Failed to load services:', err));
+        }
+
+        document.getElementById('loadLogsBtn').addEventListener('click', function() {
+            const service = document.getElementById('logServiceSelect').value;
+            if (service) {
+                loadServiceLogs(service);
+            }
+        });
+
+        function loadServiceLogs(service) {
+            fetch(`/api/logs?service=${encodeURIComponent(service)}&limit=100`)
+                .then(r => r.json())
+                .then(data => {
+                    const viewer = document.getElementById('logsViewer');
+                    viewer.innerHTML = '';
+                    
+                    data.logs.forEach(log => {
+                        const entry = document.createElement('div');
+                        entry.className = `log-entry log-${log.level}`;
+                        const time = new Date(log.timestamp).toLocaleString();
+                        entry.innerHTML = `
+                            <span class="log-time">${time}</span>
+                            <span class="log-level">[${log.level.toUpperCase()}]</span>
+                            <span class="log-message">${log.message}</span>
+                        `;
+                        viewer.appendChild(entry);
+                    });
+                    
+                    viewer.scrollTop = 0;
+                })
+                .catch(err => console.error('Failed to load logs:', err));
+        }
+
+        function showServiceDetail(serviceName) {
+            window.serviceDetail.show(serviceName);
+            document.getElementById('serviceDetailPanel').classList.add('open');
+        }
+
+        document.getElementById('serviceSearch').addEventListener('input', function(e) {
+            const query = e.target.value.toLowerCase();
+            document.querySelectorAll('.service-card').forEach(card => {
+                const name = card.querySelector('.service-name').textContent.toLowerCase();
+                card.style.display = name.includes(query) ? '' : 'none';
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+# 控制平面配置示例
+# 该配置文件定义了服务网格控制平面的核心参数
+
+# 服务监听配置
+server:
+  # xDS gRPC服务端口，用于数据平面与控制平面通信
+  xds_port: 15010
+  # HTTP API端口，用于管理和监控
+  http_port: 8080
+  # gRPC API端口，用于控制平面API
+  grpc_port: 15011
+  # 服务绑定地址
+  bind_address: "0.0.0.0"
+  # 优雅关闭超时时间
+  graceful_shutdown_timeout: 30s
+
+# etcd存储配置
+etcd:
+  # etcd集群端点列表
+  endpoints:
+    - "http://localhost:2379"
+  # 连接超时时间
+  dial_timeout: 5s
+  # 请求超时时间
+  request_timeout: 10s
+  # 会话租约TTL（秒）
+  lease_ttl: 30
+  # 是否启用TLS
+  tls_enabled: false
+  # TLS证书路径（启用TLS时需要）
+  tls_cert_path: ""
+  tls_key_path: ""
+  tls_ca_path: ""
+
+# 服务发现配置
+discovery:
+  # 服务发现类型: k8s, consul, static
+  type: k8s
+
+  # K8s服务发现配置
+  k8s:
+    # 监听的命名空间，空字符串表示所有命名空间
+    namespace: ""
+    # 重新同步间隔
+    resync_interval: 30s
+    # 服务标签选择器
+    label_selector: ""
+
+  # Consul服务发现配置
+  consul:
+    # Consul地址
+    address: "localhost:8500"
+    # 数据中心
+    datacenter: "dc1"
+    # 服务标签过滤
+    service_tags: []
+    # 健康检查通过的服务才会被发现
+    only_passing: true
+    # Token（启用ACL时需要）
+    token: ""
+
+  # 静态服务发现配置
+  static:
+    # 静态服务列表
+    services: []
+
+# 安全配置
+security:
+  # mTLS配置
+  mtls:
+    # 是否启用mTLS
+    enabled: true
+    # CA证书路径
+    ca_cert_path: "/etc/mesh/certs/ca.crt"
+    # CA私钥路径
+    ca_key_path: "/etc/mesh/certs/ca.key"
+    # 颁发的证书TTL
+    cert_ttl: 24h
+    # 证书轮换提前时间
+    renew_before: 1h
+    # SPIFFE配置
+    spiffe:
+      # 信任域
+      trust_domain: "mesh.io"
+
+# 遥测配置
+telemetry:
+  # 指标配置
+  metrics:
+    # 是否启用指标收集
+    enabled: true
+    # 指标暴露端口
+    port: 9090
+    # 指标路径
+    path: "/metrics"
+    # 指标类型: prometheus
+    type: prometheus
+
+  # 链路追踪配置
+  tracing:
+    # 是否启用追踪
+    enabled: true
+    # 导出器类型: jaeger, zipkin, otlp
+    exporter: jaeger
+    # 导出器端点
+    endpoint: "http://localhost:14268/api/traces"
+    # 采样率: 0.0-1.0
+    sampling_rate: 1.0
+    # 服务名称
+    service_name: "mesh-controlplane"
+
+  # 访问日志配置
+  access_log:
+    # 是否启用访问日志
+    enabled: true
+    # 日志格式: json, text
+    format: json
+    # 输出目标: stdout, file
+    output: stdout
+    # 文件路径（输出到文件时需要）
+    file_path: ""
+
+# 流量管理默认配置
+traffic:
+  # 默认负载均衡算法: round_robin, random, least_conn, weighted_round_robin
+  default_load_balancer: round_robin
+
+  # 熔断配置
+  circuit_breaker:
+    # 是否启用熔断
+    enabled: true
+    # 最大连续失败次数
+    max_consecutive_failures: 5
+    # 熔断重置超时时间
+    reset_timeout: 30s
+    # 错误率阈值（百分比）
+    error_rate_threshold: 50
+    # 最小请求数（触发熔断的最小请求数）
+    min_requests: 10
+
+  # 连接池配置
+  connection_pool:
+    # 每个主机的最大连接数
+    max_connections_per_host: 100
+    # 连接超时时间
+    connect_timeout: 5s
+    # 请求超时时间
+    request_timeout: 15s
+
+# 日志配置
+logging:
+  # 日志级别: debug, info, warn, error
+  level: info
+  # 日志格式: json, text
+  format: json
+  # 输出目标: stdout, file
+  output: stdout
+  # 文件路径（输出到文件时需要）
+  file_path: ""
+  # 是否启用调用方信息
+  enable_caller: true
+  # 是否启用堆栈跟踪
+  enable_stacktrace: false

@@ -1,0 +1,141 @@
+# mTLS策略示例
+# 该配置定义了服务间通信的双向TLS认证策略
+
+apiVersion: mesh.io/v1
+kind: SecurityPolicy
+metadata:
+  name: default-mtls-policy
+  namespace: mesh-system
+  labels:
+    app: mesh
+spec:
+  # 策略类型
+  type: mtls
+
+  # 策略目标
+  target:
+    # 作用范围: global, namespace, service
+    scope: namespace
+    # 目标命名空间（scope=namespace时使用）
+    namespace: default
+    # 目标服务（scope=service时使用）
+    # service: helloworld
+
+  # mTLS配置
+  mtls:
+    # 是否启用mTLS
+    enabled: true
+
+    # TLS模式: permissive, strict, disabled
+    # permissive: 同时允许mTLS和明文流量（用于迁移）
+    # strict: 只允许mTLS加密流量
+    # disabled: 禁用mTLS，使用明文
+    mode: strict
+
+    # 最小TLS版本
+    min_tls_version: "TLS1_2"
+
+    # 最大TLS版本
+    max_tls_version: "TLS1_3"
+
+    # 允许的密码套件
+    cipher_suites:
+      - "ECDHE-ECDSA-AES256-GCM-SHA384"
+      - "ECDHE-RSA-AES256-GCM-SHA384"
+      - "ECDHE-ECDSA-AES128-GCM-SHA256"
+      - "ECDHE-RSA-AES128-GCM-SHA256"
+
+    # 证书配置
+    certificates:
+      # CA证书配置
+      ca:
+        # 证书来源: file, k8s_secret, control_plane
+        source: control_plane
+        # 文件路径（source=file时使用）
+        # path: /etc/mesh/certs/ca.crt
+        # K8s Secret配置（source=k8s_secret时使用）
+        # k8s_secret:
+        #   name: mesh-ca-certs
+        #   namespace: mesh-system
+        #   key: ca.crt
+
+      # 服务证书配置
+      server:
+        source: control_plane
+        # 自动轮换
+        auto_renew: true
+        # 到期前多久开始轮换
+        renew_before: 24h
+        # 证书有效期
+        validity: 720h  # 30天
+
+      # 客户端证书配置
+      client:
+        source: control_plane
+        auto_renew: true
+        renew_before: 24h
+        validity: 720h
+
+    # SPIFFE配置
+    spiffe:
+      # 信任域
+      trust_domain: "mesh.io"
+      # 是否启用SPIFFE证书
+      enabled: true
+      # SPIFFE ID格式
+      id_format: "spiffe://{trust_domain}/ns/{namespace}/sa/{service_account}"
+
+    # 客户端认证配置
+    client_auth:
+      # 是否需要客户端证书
+      required: true
+      # 证书验证深度
+      verify_depth: 2
+      # 是否验证客户端证书的SPIFFE ID
+      verify_spiffe_id: true
+
+  # 认证规则
+  authorization:
+    # 是否启用授权检查
+    enabled: true
+    # 默认策略: allow, deny
+    default_policy: allow
+
+    # 访问控制规则
+    rules:
+      # 允许来自同一个命名空间的所有服务访问
+      - action: allow
+        from:
+          namespaces: ["default"]
+        to:
+          services: ["*"]
+          paths: ["*"]
+
+      # 允许admin命名空间的服务访问所有服务
+      - action: allow
+        from:
+          namespaces: ["admin"]
+          identities:
+            - "spiffe://mesh.io/ns/admin/sa/*"
+        to:
+          services: ["*"]
+          paths: ["*"]
+          methods: ["*"]
+
+      # 拒绝来自external命名空间的服务访问敏感接口
+      - action: deny
+        from:
+          namespaces: ["external"]
+        to:
+          paths: ["/api/admin/*", "/api/internal/*"]
+
+  # 例外配置
+  exceptions:
+    # 这些端口不启用mTLS
+    ports:
+      - 8080  # 健康检查端口
+      - 9090  # 指标端口
+    # 这些IP段不启用mTLS
+    ip_blocks:
+      - "127.0.0.1/32"
+      - "10.0.0.0/8"

@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mesh-controlplane-config
+  namespace: mesh-system
+data:
+  controlplane.yaml: |
+    server:
+      xds_port: 15010
+      http_port: 8080
+      grpc_port: 15011
+
+    etcd:
+      endpoints:
+        - http://etcd.mesh-system.svc:2379
+      dial_timeout: 5s
+      lease_ttl: 30
+
+    discovery:
+      type: k8s
+      k8s:
+        namespace: ""
+        resync_interval: 30s
+
+    security:
+      mtls:
+        enabled: true
+        ca_cert_path: /etc/mesh/certs/ca.crt
+        ca_key_path: /etc/mesh/certs/ca.key
+        cert_ttl: 24h
+
+    telemetry:
+      metrics:
+        enabled: true
+        port: 9090
+        path: /metrics
+      tracing:
+        enabled: true
+        exporter: jaeger
+        endpoint: http://jaeger-collector.mesh-system.svc:14268/api/traces
+        sampling_rate: 1.0
+
+    traffic:
+      default_load_balancer: round_robin
+      circuit_breaker:
+        enabled: true
+        max_consecutive_failures: 5
+        reset_timeout: 30s

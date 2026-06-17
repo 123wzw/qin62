@@ -1,0 +1,12 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mesh-controlplane
+subjects:
+- kind: ServiceAccount
+  name: mesh-controlplane
+  namespace: mesh-system
+roleRef:
+  kind: ClusterRole
+  name: mesh-controlplane
+  apiGroup: rbac.authorization.k8s.io

@@ -1,0 +1,87 @@
+# 基于Header的流量染色（金丝雀发布）示例
+# 该策略实现了基于HTTP Header的流量路由，让特定用户或测试流量访问新版本
+
+apiVersion: mesh.io/v1
+kind: TrafficPolicy
+metadata:
+  name: helloworld-header-routing
+  namespace: default
+  labels:
+    app: helloworld
+spec:
+  # 目标服务
+  target:
+    service: helloworld
+    namespace: default
+
+  # 基于Header的流量染色规则
+  traffic_routing:
+    header_based_routes:
+      # 规则1: 当Header中x-canary=true时，路由到v2版本
+      - match:
+          headers:
+            x-canary:
+              exact: "true"
+        route:
+          version: v2
+          weight: 100
+
+      # 规则2: 当Header中x-user-type=vip时，路由到v2版本
+      - match:
+          headers:
+            x-user-type:
+              exact: "vip"
+        route:
+          version: v2
+          weight: 100
+
+      # 规则3: 当Header中x-test-group=beta时，路由到v2版本
+      - match:
+          headers:
+            x-test-group:
+              prefix: "beta"
+        route:
+          version: v2
+          weight: 100
+
+      # 规则4: 当Cookie中包含canary=enabled时，路由到v2版本
+      - match:
+          headers:
+            cookie:
+              regex: ".*canary=enabled.*"
+        route:
+          version: v2
+          weight: 100
+
+      # 默认规则: 其他流量路由到v1版本
+      - match:
+          prefix: "/"  # 匹配所有路径
+        route:
+          version: v1
+          weight: 100
+
+  # 请求头操作（可用于流量染色）
+  request_headers:
+    # 添加请求头
+    add:
+      # 添加流量染色标识
+      x-traffic-tag: "routed-by-mesh"
+      # 添加路由版本信息
+      x-routed-version: "%UPSTREAM_VERSION%"
+    # 移除请求头
+    remove:
+      - "x-internal-debug"
+
+  # 响应头操作
+  response_headers:
+    add:
+      # 添加服务版本响应头，便于调试
+      x-served-by: "%UPSTREAM_VERSION%"
+      # 添加网格处理时间
+      x-mesh-process-time: "%PROCESS_TIME%"
+
+  # 流量镜像（可选）
+  traffic_mirror:
+    enabled: false
+    target_version: v2
+    percentage: 100

@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mesh-injector
+  namespace: mesh-system
+  labels:
+    app: mesh-injector
+spec:
+  type: ClusterIP
+  selector:
+    app: mesh-injector
+  ports:
+  - name: webhook
+    port: 443
+    targetPort: 8443
+    protocol: TCP
+  - name: http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP

@@ -1,0 +1,102 @@
+# 熔断配置示例
+# 该策略配置了服务调用的熔断机制，防止级联故障
+
+apiVersion: mesh.io/v1
+kind: TrafficPolicy
+metadata:
+  name: helloworld-circuit-breaker
+  namespace: default
+  labels:
+    app: helloworld
+spec:
+  # 目标服务
+  target:
+    service: helloworld
+    namespace: default
+
+  # 熔断配置
+  circuit_breaker:
+    enabled: true
+
+    # 熔断器参数
+    parameters:
+      # 最大连续失败次数，达到后触发熔断
+      max_consecutive_failures: 5
+      # 错误率阈值（百分比），超过后触发熔断
+      error_rate_threshold: 50
+      # 慢请求率阈值（百分比），超过后触发熔断
+      slow_request_rate_threshold: 80
+      # 慢请求定义（响应时间超过此值视为慢请求）
+      slow_request_duration: 3s
+      # 统计窗口大小
+      window_size: 30s
+      # 窗口内最小请求数（请求太少不触发熔断）
+      min_requests_in_window: 10
+
+    # 熔断状态管理
+    states:
+      # 熔断开启后，等待多久进入半开状态
+      open_state_duration: 30s
+      # 半开状态下，允许通过的请求百分比
+      half_open_allow_percentage: 10
+      # 半开状态下，成功多少次转为关闭
+      half_open_success_threshold: 5
+      # 半开状态下，失败多少次转为开启
+      half_open_failure_threshold: 3
+
+    # 熔断触发条件
+    trigger_conditions:
+      - type: error_rate
+        threshold: 50  # 错误率超过50%
+      - type: consecutive_failures
+        threshold: 5  # 连续5次失败
+      - type: slow_request_rate
+        threshold: 80  # 80%请求响应超过3秒
+
+    # 熔断后的降级策略
+    fallback:
+      enabled: true
+      # 降级策略类型
+      type: static_response  # static_response, forward_to_fallback_service
+      # 静态响应内容
+      static_response:
+        http_status: 503
+        content_type: "application/json"
+        body: |
+          {
+            "error": "Service temporarily unavailable",
+            "code": 503,
+            "message": "服务暂时不可用，请稍后重试",
+            "retry_after": "30s"
+          }
+        headers:
+          Retry-After: "30"
+          x-circuit-breaker: "open"
+
+      # 或者转发到降级服务
+      # forward:
+      #   service: helloworld-fallback
+      #   version: v1
+      #   timeout: 5s
+
+    # 例外配置（某些错误不触发熔断）
+    exceptions:
+      # 这些HTTP状态码不计入失败次数
+      http_status_whitelist:
+        - 400  # Bad Request
+        - 401  # Unauthorized
+        - 403  # Forbidden
+        - 404  # Not Found
+
+  # 连接池配置（配合熔断使用）
+  connection_pool:
+    # 每个后端实例的最大连接数
+    max_connections_per_host: 100
+    # 最大等待请求数（连接池满时排队）
+    max_pending_requests: 50
+    # 连接超时
+    connect_timeout: 5s
+    # 请求超时
+    request_timeout: 15s
+    # 最大请求重试次数（熔断开启后不重试）
+    max_retries: 3

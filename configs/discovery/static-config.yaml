@@ -1,0 +1,173 @@
+# 静态服务发现配置示例
+# 该配置定义了静态的服务列表，适用于测试环境或服务地址固定的场景
+
+apiVersion: mesh.io/v1
+kind: DiscoveryConfig
+metadata:
+  name: static-discovery
+  namespace: mesh-system
+  labels:
+    app: mesh
+spec:
+  # 服务发现类型
+  type: static
+
+  # 静态服务列表
+  services:
+    # 示例服务1: helloworld v1
+    - name: "helloworld"
+      namespace: "default"
+      version: "v1"
+      # 服务实例列表
+      endpoints:
+        - address: "10.0.0.11"
+          port: 80
+          weight: 100
+          tags:
+            - "v1"
+            - "stable"
+          health_status: "healthy"
+        - address: "10.0.0.12"
+          port: 80
+          weight: 100
+          tags:
+            - "v1"
+            - "stable"
+          health_status: "healthy"
+
+      # 服务元数据
+      metadata:
+        service_type: "http"
+        protocol: "HTTP/1.1"
+        description: "Hello World Service v1"
+
+    # 示例服务1: helloworld v2
+    - name: "helloworld"
+      namespace: "default"
+      version: "v2"
+      endpoints:
+        - address: "10.0.0.21"
+          port: 80
+          weight: 50
+          tags:
+            - "v2"
+            - "canary"
+          health_status: "healthy"
+
+      metadata:
+        service_type: "http"
+        protocol: "HTTP/1.1"
+        description: "Hello World Service v2 (Canary)"
+
+    # 示例服务2: user-service
+    - name: "user-service"
+      namespace: "default"
+      version: "v1"
+      endpoints:
+        - address: "10.0.0.31"
+          port: 8080
+          weight: 100
+          tags:
+            - "v1"
+          health_status: "healthy"
+        - address: "10.0.0.32"
+          port: 8080
+          weight: 100
+          tags:
+            - "v1"
+          health_status: "unhealthy"  # 不健康的实例不会被路由
+
+      metadata:
+        service_type: "http"
+        protocol: "HTTP/1.1"
+        timeout: "30s"
+        max_retries: 3
+
+    # 示例服务3: gRPC服务
+    - name: "order-grpc-service"
+      namespace: "default"
+      version: "v1"
+      endpoints:
+        - address: "10.0.0.41"
+          port: 50051
+          weight: 100
+          tags:
+            - "v1"
+            - "grpc"
+          health_status: "healthy"
+
+      metadata:
+        service_type: "grpc"
+        protocol: "gRPC"
+        timeout: "10s"
+
+    # 示例服务4: TCP服务
+    - name: "redis-cache"
+      namespace: "default"
+      version: "v1"
+      endpoints:
+        - address: "10.0.0.51"
+          port: 6379
+          weight: 100
+          tags:
+            - "redis"
+            - "cache"
+          health_status: "healthy"
+
+      metadata:
+        service_type: "tcp"
+        protocol: "TCP"
+        connect_timeout: "5s"
+        idle_timeout: "300s"
+
+  # 服务刷新配置
+  refresh:
+    # 是否启用定期刷新（静态配置也可以定期重新加载）
+    enabled: false
+    # 刷新间隔
+    interval: 60s
+    # 配置源: file, http, inline
+    source: inline
+
+    # 如果source=file，配置文件路径
+    # file_path: "/etc/mesh/discovery/static-services.json"
+
+    # 如果source=http，HTTP配置
+    # http:
+    #   url: "http://config-server/mesh/static-services"
+    #   method: "GET"
+    #   headers:
+    #     Authorization: "Bearer xxxxx"
+    #   timeout: "5s"
+
+  # 健康检查配置
+  health_check:
+    # 是否对静态服务进行健康检查
+    enabled: true
+    # 检查间隔
+    interval: 10s
+    # 检查超时
+    timeout: 3s
+    # 不健康阈值（连续失败多少次标记为不健康）
+    unhealthy_threshold: 3
+    # 健康阈值（连续成功多少次标记为健康）
+    healthy_threshold: 2
+    # 检查类型
+    types:
+      - type: tcp  # TCP连接检查
+      - type: http  # HTTP健康检查
+        path: "/healthz"
+        expected_status: 200
+
+  # 服务分组配置
+  groups:
+    # 按版本分组
+    - group_name: "stable"
+      selector:
+        tags:
+          - "stable"
+
+    - group_name: "canary"
+      selector:
+        tags:
+          - "canary"

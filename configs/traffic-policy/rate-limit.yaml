@@ -1,0 +1,119 @@
+# 限流配置示例
+# 该策略配置了服务请求的速率限制，防止服务被流量打垮
+
+apiVersion: mesh.io/v1
+kind: TrafficPolicy
+metadata:
+  name: helloworld-rate-limit
+  namespace: default
+  labels:
+    app: helloworld
+spec:
+  # 目标服务
+  target:
+    service: helloworld
+    namespace: default
+
+  # 限流配置
+  rate_limit:
+    enabled: true
+
+    # 全局限流（针对整个服务）
+    global_limits:
+      - name: "global-rps-limit"
+        # 限流算法: token_bucket, sliding_window, fixed_window
+        algorithm: token_bucket
+        # 每秒请求数
+        requests_per_second: 100
+        # 令牌桶容量（突发流量）
+        burst: 200
+        # 统计窗口（滑动窗口/固定窗口使用）
+        window: 1s
+
+    # 针对特定客户端的限流
+    client_limits:
+      - name: "per-ip-limit"
+        # 限流维度
+        key: remote_address  # remote_address, header, cookie, jwt_claim
+        # 每个IP的请求限制
+        algorithm: sliding_window
+        requests_per_minute: 60  # 每分钟60次
+        window: 1m
+        # 可选: 包含/排除特定IP
+        include: []
+        exclude:
+          - "127.0.0.1"
+          - "10.0.0.0/8"
+
+      - name: "per-api-key-limit"
+        key: header
+        header_name: "x-api-key"
+        algorithm: token_bucket
+        requests_per_second: 10
+        burst: 20
+
+      - name: "per-user-limit"
+        key: jwt_claim
+        claim_name: "sub"  # JWT中的用户ID字段
+        algorithm: token_bucket
+        requests_per_second: 5
+        burst: 10
+
+    # 针对特定路径的限流
+    path_limits:
+      - name: "login-api-limit"
+        path:
+          exact: "/api/login"
+        method: "POST"
+        algorithm: sliding_window
+        requests_per_minute: 10  # 登录接口严格限流，防止暴力破解
+        window: 1m
+
+      - name: "static-resource-limit"
+        path:
+          prefix: "/static/"
+        algorithm: token_bucket
+        requests_per_second: 50
+        burst: 100
+
+    # 限流响应配置
+    response:
+      # 被限流时返回的HTTP状态码
+      http_status: 429
+      # 响应内容类型
+      content_type: "application/json"
+      # 响应体
+      body: |
+        {
+          "error": "Rate limit exceeded",
+          "code": 429,
+          "message": "请求过于频繁，请稍后再试",
+          "limit": "100 requests/second",
+          "retry_after": "1s"
+        }
+      # 响应头
+      headers:
+        Retry-After: "1"
+        x-ratelimit-limit: "100"
+        x-ratelimit-remaining: "0"
+        x-ratelimit-reset: "%RESET_TIME%"
+
+    # 白名单配置（不进行限流）
+    whitelist:
+      # IP白名单
+      ip_addresses:
+        - "10.0.0.0/8"
+        - "172.16.0.0/12"
+        - "192.168.0.0/16"
+      # Header白名单
+      headers:
+        x-internal-service: "true"
+      # 路径白名单
+      paths:
+        - "/health"
+        - "/metrics"
+
+    # 快速失败（可选，超过阈值直接拒绝，不排队）
+    fast_fail:
+      enabled: true
+      max_queue_size: 100  # 最大排队请求数

@@ -1,0 +1,31 @@
+apiVersion: mesh.io/v1alpha1
+kind: FaultInjection
+metadata:
+  name: test-fault-injection
+  namespace: default
+spec:
+  hosts:
+    - "order-service.example.com"
+  http:
+    - match:
+        - headers:
+            end-user:
+              exact: test-user
+      fault:
+        delay:
+          percentage:
+            value: 50
+          fixedDelay: 2s
+        abort:
+          percentage:
+            value: 10
+          httpStatus: 500
+          body: '{"error":"Injected fault"}'
+    - match:
+        - uri:
+            prefix: /api/v1/orders
+      fault:
+        abort:
+          percentage:
+            value: 5
+          httpStatus: 429

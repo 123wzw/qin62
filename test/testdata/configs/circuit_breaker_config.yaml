@@ -1,0 +1,28 @@
+apiVersion: mesh.io/v1alpha1
+kind: CircuitBreaker
+metadata:
+  name: test-circuit-breaker
+  namespace: default
+spec:
+  targets:
+    - service: payment-service
+  config:
+    maxConnections: 1000
+    maxPendingRequests: 500
+    maxRequests: 2000
+    maxRetries: 3
+    errorThreshold:
+      percentage: 50
+      minRequests: 20
+      window: 30s
+    sleepWindow: 60s
+    halfOpen:
+      maxRequests: 10
+      successThreshold: 5
+  fallback:
+    type: STATIC_RESPONSE
+    staticResponse:
+      statusCode: 503
+      body: '{"error":"Service temporarily unavailable"}'
+      headers:
+        Content-Type: application/json

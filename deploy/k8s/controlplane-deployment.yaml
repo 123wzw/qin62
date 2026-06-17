@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mesh-controlplane
+  namespace: mesh-system
+  labels:
+    app: mesh-controlplane
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mesh-controlplane
+  template:
+    metadata:
+      labels:
+        app: mesh-controlplane
+    spec:
+      serviceAccountName: mesh-controlplane
+      containers:
+      - name: controlplane
+        image: mesh/controlplane:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: xds-grpc
+          containerPort: 15010
+          protocol: TCP
+        - name: http-api
+          containerPort: 8080
+          protocol: TCP
+        - name: grpc-api
+          containerPort: 15011
+          protocol: TCP
+        - name: metrics
+          containerPort: 9090
+          protocol: TCP
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        volumeMounts:
+        - name: config
+          mountPath: /etc/mesh/config
+          readOnly: true
+        - name: certs
+          mountPath: /etc/mesh/certs
+          readOnly: true
+        env:
+        - name: MESH_CONFIG_PATH
+          value: /etc/mesh/config/controlplane.yaml
+        - name: MESH_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: MESH_POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+      volumes:
+      - name: config
+        configMap:
+          name: mesh-controlplane-config
+      - name: certs
+        secret:
+          secretName: mesh-controlplane-certs
+          optional: true

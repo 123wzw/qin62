@@ -1,0 +1,459 @@
+syntax = "proto3";
+
+package lightmesh.api.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/lightmesh/lightmesh/api/v1;v1";
+
+enum Protocol {
+  PROTOCOL_UNSPECIFIED = 0;
+  PROTOCOL_HTTP = 1;
+  PROTOCOL_HTTPS = 2;
+  PROTOCOL_GRPC = 3;
+  PROTOCOL_TCP = 4;
+  PROTOCOL_UDP = 5;
+}
+
+enum HealthStatus {
+  HEALTH_STATUS_UNSPECIFIED = 0;
+  HEALTH_STATUS_HEALTHY = 1;
+  HEALTH_STATUS_UNHEALTHY = 2;
+  HEALTH_STATUS_DEGRADED = 3;
+  HEALTH_STATUS_UNKNOWN = 4;
+}
+
+enum CircuitBreakerState {
+  CIRCUIT_BREAKER_STATE_UNSPECIFIED = 0;
+  CIRCUIT_BREAKER_STATE_CLOSED = 1;
+  CIRCUIT_BREAKER_STATE_OPEN = 2;
+  CIRCUIT_BREAKER_STATE_HALF_OPEN = 3;
+}
+
+enum RateLimitAlgorithm {
+  RATE_LIMIT_ALGORITHM_UNSPECIFIED = 0;
+  RATE_LIMIT_ALGORITHM_TOKEN_BUCKET = 1;
+  RATE_LIMIT_ALGORITHM_LEAKY_BUCKET = 2;
+  RATE_LIMIT_ALGORITHM_FIXED_WINDOW = 3;
+  RATE_LIMIT_ALGORITHM_SLIDING_WINDOW = 4;
+}
+
+message Port {
+  string name = 1;
+  int32 port = 2;
+  Protocol protocol = 3;
+}
+
+message Service {
+  string name = 1;
+  string namespace = 2;
+  repeated Port ports = 3;
+  map<string, string> labels = 4;
+  map<string, string> annotations = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+message Endpoint {
+  string address = 1;
+  int32 port = 2;
+  HealthStatus health_status = 3;
+  int32 weight = 4;
+  map<string, string> labels = 5;
+  string service_name = 6;
+  string namespace = 7;
+  google.protobuf.Timestamp last_check = 8;
+}
+
+message ServiceInstance {
+  Service service = 1;
+  Endpoint endpoint = 2;
+  google.protobuf.Timestamp last_seen = 3;
+}
+
+message StringMatch {
+  oneof match_type {
+    string exact = 1;
+    string prefix = 2;
+    string regex = 3;
+  }
+}
+
+message HeaderMatch {
+  string name = 1;
+  StringMatch value = 2;
+}
+
+message RouteMatch {
+  repeated HeaderMatch headers = 1;
+  StringMatch uri = 2;
+  StringMatch method = 3;
+}
+
+message WeightedRoute {
+  string service_name = 1;
+  string namespace = 2;
+  int32 weight = 3;
+}
+
+message RetryPolicy {
+  int32 max_retries = 1;
+  string retry_on = 2;
+  google.protobuf.Duration per_try_timeout = 3;
+}
+
+message DelayInjection {
+  double percentage = 1;
+  google.protobuf.Duration delay = 2;
+}
+
+message ErrorInjection {
+  double percentage = 1;
+  int32 status_code = 2;
+}
+
+message FaultInjection {
+  DelayInjection delay = 1;
+  ErrorInjection abort = 2;
+}
+
+message Route {
+  string name = 1;
+  RouteMatch match = 2;
+  repeated WeightedRoute routes = 3;
+  google.protobuf.Duration timeout = 4;
+  RetryPolicy retry_policy = 5;
+  FaultInjection fault_injection = 6;
+}
+
+message VirtualHost {
+  string name = 1;
+  repeated string domains = 2;
+  repeated Route routes = 3;
+}
+
+message TrafficRoute {
+  string name = 1;
+  string namespace = 2;
+  repeated VirtualHost virtual_hosts = 3;
+}
+
+message LoadBalancer {
+  string type = 1;
+}
+
+message ConnectionPool {
+  int32 max_connections = 1;
+  google.protobuf.Duration connect_timeout = 2;
+}
+
+message OutlierDetection {
+  int32 consecutive_errors = 1;
+  google.protobuf.Duration interval = 2;
+  google.protobuf.Duration base_ejection_time = 3;
+}
+
+message CircuitBreaker {
+  double error_rate_threshold = 1;
+  int32 half_open_max_calls = 2;
+  int32 max_concurrent = 3;
+  google.protobuf.Duration sleep_window = 4;
+  int32 min_request_amount = 5;
+  google.protobuf.Duration stat_interval = 6;
+}
+
+message TokenBucketConfig {
+  int32 max_tokens = 1;
+  int32 refill_rate = 2;
+  google.protobuf.Duration refill_interval = 3;
+}
+
+message RateLimit {
+  RateLimitAlgorithm algorithm = 1;
+  int32 qps = 2;
+  int32 burst = 3;
+  TokenBucketConfig token_bucket = 4;
+}
+
+message TrafficPolicy {
+  LoadBalancer load_balancer = 1;
+  CircuitBreaker circuit_breaker = 2;
+  RateLimit rate_limit = 3;
+  FaultInjection fault_injection = 4;
+  ConnectionPool connection_pool = 5;
+  OutlierDetection outlier_detection = 6;
+}
+
+message AdminConfig {
+  string address = 1;
+  int32 port = 2;
+}
+
+message Listener {
+  string name = 1;
+  string address = 2;
+  int32 port = 3;
+  Protocol protocol = 4;
+  repeated FilterChain filter_chain = 5;
+}
+
+message FilterChain {
+  string name = 1;
+  repeated Filter filters = 2;
+}
+
+message Filter {
+  string name = 1;
+  string type = 2;
+  google.protobuf.Any config = 3;
+}
+
+message Cluster {
+  string name = 1;
+  string service_name = 2;
+  string namespace = 3;
+  google.protobuf.Duration connect_timeout = 4;
+  repeated Endpoint endpoints = 5;
+  string lb_policy = 6;
+  TrafficPolicy traffic_policy = 7;
+  HealthCheckConfig health_check = 8;
+}
+
+message HealthCheckConfig {
+  Protocol protocol = 1;
+  int32 port = 2;
+  string path = 3;
+  google.protobuf.Duration interval = 4;
+  google.protobuf.Duration timeout = 5;
+  int32 healthy_threshold = 6;
+  int32 unhealthy_threshold = 7;
+}
+
+message ProxyConfig {
+  string name = 1;
+  string namespace = 2;
+  AdminConfig admin = 3;
+  repeated Listener listeners = 4;
+  repeated Cluster clusters = 5;
+  repeated TrafficRoute routes = 6;
+}
+
+message ControlPlaneConfig {
+  ServerConfig server = 1;
+  RegistryConfig registry = 2;
+  ConfigStoreConfig config_store = 3;
+  TelemetryConfig telemetry = 4;
+  SecurityConfig security = 5;
+}
+
+message ServerConfig {
+  string address = 1;
+  int32 grpc_port = 2;
+  int32 http_port = 3;
+  google.protobuf.Duration read_timeout = 4;
+  google.protobuf.Duration write_timeout = 5;
+  google.protobuf.Duration idle_timeout = 6;
+}
+
+message RegistryConfig {
+  string type = 1;
+  string address = 2;
+  google.protobuf.Duration timeout = 3;
+  string username = 4;
+  string password = 5;
+  TLSConfig tls = 6;
+}
+
+message ConfigStoreConfig {
+  string type = 1;
+  string address = 2;
+  google.protobuf.Duration timeout = 3;
+  TLSConfig tls = 4;
+}
+
+message TelemetryConfig {
+  MetricsConfig metrics = 1;
+  TracingConfig tracing = 2;
+  LoggingConfig logging = 3;
+}
+
+message MetricsConfig {
+  bool enabled = 1;
+  string address = 2;
+  int32 port = 3;
+  string path = 4;
+}
+
+message TracingConfig {
+  bool enabled = 1;
+  string type = 2;
+  string endpoint = 3;
+  double sampling = 4;
+  TLSConfig tls = 5;
+}
+
+message LoggingConfig {
+  string level = 1;
+  string format = 2;
+  string output = 3;
+}
+
+message SecurityConfig {
+  MTLSConfig mtls = 1;
+  JWTConfig jwt = 2;
+  RBACConfig rbac = 3;
+}
+
+message TLSConfig {
+  bool enabled = 1;
+  string certificate_file = 2;
+  string private_key_file = 3;
+  string ca_certificate_file = 4;
+  bool insecure_skip_verify = 5;
+}
+
+message MTLSConfig {
+  bool enabled = 1;
+  string mode = 2;
+  TLSConfig tls = 3;
+}
+
+message JWTConfig {
+  bool enabled = 1;
+  string issuer = 2;
+  string audience = 3;
+  string jwks_uri = 4;
+  string public_key = 5;
+  string token_header = 6;
+}
+
+message RBACConfig {
+  bool enabled = 1;
+  repeated Policy policies = 2;
+}
+
+message Policy {
+  string name = 1;
+  repeated Permission permissions = 2;
+  repeated string principals = 3;
+}
+
+message Permission {
+  repeated string methods = 1;
+  repeated string paths = 2;
+}
+
+service ServiceDiscoveryService {
+  rpc RegisterService(RegisterServiceRequest) returns (RegisterServiceResponse);
+  rpc DeregisterService(DeregisterServiceRequest) returns (DeregisterServiceResponse);
+  rpc GetServices(GetServicesRequest) returns (GetServicesResponse);
+  rpc GetEndpoints(GetEndpointsRequest) returns (GetEndpointsResponse);
+  rpc WatchServices(WatchServicesRequest) returns (stream ServiceEvent);
+}
+
+message RegisterServiceRequest {
+  Service service = 1;
+  Endpoint endpoint = 2;
+}
+
+message RegisterServiceResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message DeregisterServiceRequest {
+  string service_name = 1;
+  string namespace = 2;
+  string address = 3;
+  int32 port = 4;
+}
+
+message DeregisterServiceResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message GetServicesRequest {
+  string namespace = 1;
+  map<string, string> labels = 2;
+}
+
+message GetServicesResponse {
+  repeated Service services = 1;
+}
+
+message GetEndpointsRequest {
+  string service_name = 1;
+  string namespace = 2;
+}
+
+message GetEndpointsResponse {
+  repeated Endpoint endpoints = 1;
+}
+
+message ServiceEvent {
+  enum EventType {
+    EVENT_TYPE_UNSPECIFIED = 0;
+    EVENT_TYPE_SERVICE_ADDED = 1;
+    EVENT_TYPE_SERVICE_UPDATED = 2;
+    EVENT_TYPE_SERVICE_REMOVED = 3;
+    EVENT_TYPE_ENDPOINT_ADDED = 4;
+    EVENT_TYPE_ENDPOINT_UPDATED = 5;
+    EVENT_TYPE_ENDPOINT_REMOVED = 6;
+  }
+
+  EventType type = 1;
+  Service service = 2;
+  Endpoint endpoint = 3;
+  google.protobuf.Timestamp timestamp = 4;
+}
+
+message WatchServicesRequest {
+  string namespace = 1;
+  string service_name = 2;
+}
+
+service ConfigurationService {
+  rpc GetProxyConfig(GetProxyConfigRequest) returns (GetProxyConfigResponse);
+  rpc UpdateTrafficRoute(UpdateTrafficRouteRequest) returns (UpdateTrafficRouteResponse);
+  rpc DeleteTrafficRoute(DeleteTrafficRouteRequest) returns (DeleteTrafficRouteResponse);
+  rpc GetTrafficRoutes(GetTrafficRoutesRequest) returns (GetTrafficRoutesResponse);
+}
+
+message GetProxyConfigRequest {
+  string proxy_name = 1;
+  string namespace = 2;
+}
+
+message GetProxyConfigResponse {
+  ProxyConfig config = 1;
+}
+
+message UpdateTrafficRouteRequest {
+  TrafficRoute route = 1;
+}
+
+message UpdateTrafficRouteResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message DeleteTrafficRouteRequest {
+  string name = 1;
+  string namespace = 2;
+}
+
+message DeleteTrafficRouteResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message GetTrafficRoutesRequest {
+  string namespace = 1;
+}
+
+message GetTrafficRoutesResponse {
+  repeated TrafficRoute routes = 1;
+}

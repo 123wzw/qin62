@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: helloworld-v2
+  namespace: default
+  labels:
+    app: helloworld
+    version: v2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: helloworld
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: helloworld
+        version: v2
+    spec:
+      containers:
+      - name: helloworld
+        image: nginx:alpine
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 80
+          protocol: TCP
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 3
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 3
+        volumeMounts:
+        - name: index-html
+          mountPath: /usr/share/nginx/html
+      volumes:
+      - name: index-html
+        configMap:
+          name: helloworld-v2-index
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: helloworld-v2-index
+  namespace: default
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Hello World - v2</title>
+        <style>
+            body { background-color: #f0f8ff; }
+            h1 { color: #4169e1; }
+        </style>
+    </head>
+    <body>
+        <h1>Hello World from Version 2! 🎉</h1>
+        <p>This is the new canary version with enhanced features.</p>
+        <p>New Feature: Dark mode support coming soon!</p>
+    </body>
+    </html>
